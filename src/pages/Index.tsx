@@ -39,7 +39,7 @@ export default function Index() {
 
   return <main className="min-h-screen bg-[#fbfaf7] text-[#202b3b]">
     <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 md:px-10">
-      <a href="#top" className="flex items-center gap-2.5" aria-label="PaperTrail home"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3157d5] text-white"><BookOpen size={19}/></span><span className="text-xl font-bold tracking-tight">papertrail<span className="text-[#3157d5]">.</span></span></a>
+      <a href="#top" className="flex items-center gap-2.5" aria-label="news_researchpaper home"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3157d5] text-white"><BookOpen size={19}/></span><span className="text-xl font-bold tracking-tight">news_researchpaper<span className="text-[#3157d5]">.</span></span></a>
       <div className="hidden items-center gap-2 rounded-full border border-[#e7e6e0] bg-white px-3.5 py-2 text-xs font-medium text-[#687386] sm:flex"><span className="h-2 w-2 rounded-full bg-[#5eaa8b]"/> Searching 250M+ scholarly works</div>
       <a href="https://openalex.org" target="_blank" rel="noreferrer" className="text-sm font-semibold text-[#526074] hover:text-[#3157d5]">About <ArrowRight className="ml-1 inline" size={14}/></a>
     </header>
