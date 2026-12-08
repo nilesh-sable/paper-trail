@@ -1,19 +1,61 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { FormEvent, useState } from "react";
+import { ArrowDownToLine, ArrowRight, BookOpen, Check, Clipboard, ExternalLink, FileText, LoaderCircle, Search, Sparkles } from "lucide-react";
 
-import { MadeWithDyad } from "@/components/made-with-dyad";
+type Work = { id: string; title: string; publication_year?: number; authorships?: { author?: { display_name?: string } }[]; primary_location?: { landing_page_url?: string | null; pdf_url?: string | null; source?: { display_name?: string } | null }; best_oa_location?: { landing_page_url?: string | null; pdf_url?: string | null } | null; doi?: string | null; cited_by_count?: number; abstract_inverted_index?: Record<string, number[]> | null };
+type Result = { results: Work[]; meta: { count: number } };
+const api = "https://api.openalex.org/works";
 
-const Index = () => {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">Welcome to Your Blank App</h1>
-        <p className="text-xl text-gray-600">
-          Start building your amazing project here!
-        </p>
-      </div>
-      <MadeWithDyad />
-    </div>
-  );
-};
+function abstractText(index?: Record<string, number[]> | null) {
+  if (!index) return "";
+  return Object.entries(index).flatMap(([word, positions]) => positions.map(position => [position, word] as [number, string])).sort((a, b) => a[0] - b[0]).map(([, word]) => word).join(" ");
+}
+function citation(work: Work) {
+  const authors = work.authorships?.map(item => item.author?.display_name).filter(Boolean) ?? [];
+  const authorText = authors.length > 3 ? `${authors.slice(0, 3).join(", ")}, et al.` : authors.join(", ");
+  const link = work.doi ? `https://doi.org/${work.doi.replace("https://doi.org/", "")}` : work.primary_location?.landing_page_url ?? "";
+  return `${authorText || "Unknown author"}${work.publication_year ? ` (${work.publication_year})` : ""}. ${work.title}. ${work.primary_location?.source?.display_name ?? ""}.${link ? ` ${link}` : ""}`;
+}
 
-export default Index;
+export default function Index() {
+  const [query, setQuery] = useState("");
+  const [input, setInput] = useState("");
+  const [results, setResults] = useState<Work[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState<string | null>(null);
+  const search = async (term: string) => {
+    if (!term.trim()) return;
+    setInput(term); setQuery(term); setLoading(true); setError("");
+    try {
+      const response = await fetch(`${api}?search=${encodeURIComponent(term)}&per-page=10&sort=relevance_score:desc&select=id,title,publication_year,authorships,primary_location,best_oa_location,doi,cited_by_count,abstract_inverted_index`);
+      if (!response.ok) throw new Error("Search is temporarily unavailable. Please try again.");
+      const data: Result = await response.json(); setResults(data.results ?? []); setTotal(data.meta?.count ?? 0);
+    } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong."); setResults([]); }
+    finally { setLoading(false); }
+  };
+  const submit = (event: FormEvent) => { event.preventDefault(); void search(input); };
+  const copy = async (work: Work) => { await navigator.clipboard.writeText(citation(work)); setCopied(work.id); window.setTimeout(() => setCopied(null), 1800); };
+
+  return <main className="min-h-screen bg-[#fbfaf7] text-[#202b3b]">
+    <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 md:px-10">
+      <a href="#top" className="flex items-center gap-2.5" aria-label="PaperTrail home"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3157d5] text-white"><BookOpen size={19}/></span><span className="text-xl font-bold tracking-tight">papertrail<span className="text-[#3157d5]">.</span></span></a>
+      <div className="hidden items-center gap-2 rounded-full border border-[#e7e6e0] bg-white px-3.5 py-2 text-xs font-medium text-[#687386] sm:flex"><span className="h-2 w-2 rounded-full bg-[#5eaa8b]"/> Searching 250M+ scholarly works</div>
+      <a href="https://openalex.org" target="_blank" rel="noreferrer" className="text-sm font-semibold text-[#526074] hover:text-[#3157d5]">About <ArrowRight className="ml-1 inline" size={14}/></a>
+    </header>
+    <section id="top" className="mx-auto max-w-7xl px-5 pb-10 pt-12 md:px-10 md:pb-14 md:pt-20">
+      <div className="max-w-3xl"><div className="mb-5 inline-flex items-center gap-2 rounded-full bg-[#edf1ff] px-3.5 py-2 text-xs font-bold uppercase tracking-[.12em] text-[#3157d5]"><Sparkles size={14}/> Research, within reach</div><h1 className="font-serif text-5xl font-medium leading-[1.06] tracking-[-.045em] text-[#202b3b] md:text-7xl">Find the research.<br/><span className="text-[#3157d5]">Follow the evidence.</span></h1><p className="mt-5 max-w-xl text-base leading-7 text-[#667184] md:text-lg">Search millions of published papers. Get the citation, follow the source, and find open-access PDFs—all in one place.</p></div>
+      <form onSubmit={submit} className="mt-9 flex max-w-3xl flex-col gap-2 rounded-[20px] border border-[#e5e4de] bg-white p-2 shadow-[0_12px_38px_rgba(32,43,59,.07)] sm:flex-row sm:items-center"><Search className="ml-3 hidden shrink-0 text-[#8a94a3] sm:block" size={20}/><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Try “urban heat and public health”…" aria-label="Search research papers" className="min-w-0 flex-1 bg-transparent px-3 py-3 text-[15px] outline-none placeholder:text-[#9ba3af] sm:px-1"/><button disabled={loading} className="flex items-center justify-center gap-2 rounded-[14px] bg-[#3157d5] px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#2445b8] disabled:opacity-70">{loading?<LoaderCircle className="animate-spin" size={17}/>:<Search size={17}/>} Search papers</button></form>
+      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[#778293]"><span className="mr-1 font-semibold">Popular searches</span>{["climate change adaptation","large language models in education","microplastics health effects"].map(term=><button key={term} onClick={()=>{setInput(term);void search(term)}} className="rounded-full border border-[#e7e6e0] bg-white px-3 py-1.5 transition hover:border-[#3157d5] hover:text-[#3157d5]">{term}</button>)}</div>
+    </section>
+    <section className="mx-auto max-w-7xl px-5 pb-20 md:px-10">
+      {error&&<div role="alert" className="mb-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
+      {loading&&<div className="flex items-center gap-3 rounded-2xl border border-[#e9e7e0] bg-white p-8 text-sm text-[#667184]"><LoaderCircle className="animate-spin text-[#3157d5]"/>Searching scholarly indexes…</div>}
+      {!loading&&!query&&<div className="grid gap-8 rounded-[28px] bg-[#f0f2f6] p-7 md:grid-cols-[1fr_auto] md:items-center md:p-10"><div className="max-w-xl"><span className="text-xs font-bold uppercase tracking-[.14em] text-[#3157d5]">A better starting point</span><h2 className="mt-3 font-serif text-3xl leading-tight tracking-tight md:text-4xl">Good research deserves<br className="hidden md:block"/> a clear path forward.</h2><p className="mt-3 max-w-lg text-sm leading-6 text-[#667184]">Search by topic, phrase, or question. PaperTrail brings together scholarly records and highlights where full text is openly available.</p><div className="mt-6 flex flex-wrap gap-5 text-xs font-semibold text-[#4c5a6d]"><span className="flex items-center gap-2"><Check size={15} className="text-[#428c72]"/>Trusted scholarly records</span><span className="flex items-center gap-2"><Check size={15} className="text-[#428c72]"/>Citations ready to copy</span></div></div><div className="relative hidden h-44 w-52 items-center justify-center md:flex"><div className="absolute left-6 top-5 h-28 w-24 rotate-[-12deg] rounded-2xl border border-[#dde1ec] bg-white shadow-sm"/><div className="absolute right-5 top-7 h-28 w-24 rotate-[10deg] rounded-2xl border border-[#dde1ec] bg-white shadow-sm"/><div className="relative flex h-24 w-24 items-center justify-center rounded-[26px] bg-[#3157d5] text-white shadow-xl shadow-[#3157d5]/20"><Search size={37}/><span className="absolute -right-1 -top-1 h-4 w-4 rounded-full border-[3px] border-[#f0f2f6] bg-[#78b9a1]"/></div></div></div>}
+      {!loading&&query&&<><div className="mb-5 flex flex-col justify-between gap-1 border-b border-[#e6e4de] pb-4 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.12em] text-[#3157d5]">Search results</p><h2 className="mt-1 text-xl font-bold">“{query}”</h2></div><p className="text-sm text-[#778293]">{total.toLocaleString()} works found · sorted by relevance</p></div>
+        {results.length===0?<div className="rounded-2xl border border-[#e7e6e0] bg-white p-8 text-center"><FileText className="mx-auto text-[#9ba3af]"/><p className="mt-3 font-semibold">No papers found for this search.</p><p className="mt-1 text-sm text-[#778293]">Try a broader keyword or a different phrase.</p></div>:<div className="space-y-3">{results.map((work,index)=>{const pdf=work.best_oa_location?.pdf_url??work.primary_location?.pdf_url;const landing=work.doi?`https://doi.org/${work.doi.replace("https://doi.org/","")}`:work.primary_location?.landing_page_url;const authors=work.authorships?.map(a=>a.author?.display_name).filter(Boolean)??[];const abstract=abstractText(work.abstract_inverted_index);return <article key={work.id} className="rounded-[20px] border border-[#e9e7e0] bg-white p-5 transition hover:border-[#c8d2f5] hover:shadow-[0_8px_24px_rgba(32,43,59,.05)] md:p-6"><div className="flex flex-col gap-4 sm:flex-row"><div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f1f3f8] text-sm font-bold text-[#687386] sm:flex">{String(index+1).padStart(2,"0")}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[.08em] text-[#778293]"><span>{work.publication_year??"Year unknown"}</span><span className="h-1 w-1 rounded-full bg-[#a5adba]"/><span>{work.primary_location?.source?.display_name??"Research publication"}</span>{work.cited_by_count!==undefined&&<><span className="h-1 w-1 rounded-full bg-[#a5adba]"/><span>{work.cited_by_count.toLocaleString()} citations</span></>}</div><h3 className="mt-2 font-serif text-xl font-semibold leading-snug tracking-[-.015em] text-[#202b3b] md:text-[22px]">{work.title}</h3><p className="mt-2 line-clamp-1 text-sm text-[#667184]">{authors.slice(0,4).join(", ")}{authors.length>4?" et al.":""}</p>{abstract&&<p className="mt-3 line-clamp-2 text-sm leading-6 text-[#778293]">{abstract}</p>}<div className="mt-4 flex flex-wrap gap-2"><button onClick={()=>void copy(work)} className="inline-flex items-center gap-2 rounded-xl border border-[#e4e5eb] px-3 py-2 text-xs font-bold text-[#425066] transition hover:border-[#3157d5] hover:text-[#3157d5]">{copied===work.id?<Check size={14}/>:<Clipboard size={14}/>} {copied===work.id?"Copied citation":"Copy citation"}</button>{landing&&<a href={landing} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#e4e5eb] px-3 py-2 text-xs font-bold text-[#425066] transition hover:border-[#3157d5] hover:text-[#3157d5]">Citation link <ExternalLink size={13}/></a>}{pdf?<a href={pdf} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#e9f4ef] px-3 py-2 text-xs font-bold text-[#287252] transition hover:bg-[#d9ede4]"><ArrowDownToLine size={14}/> Open PDF</a>:<span className="inline-flex items-center gap-2 rounded-xl bg-[#f3f3f0] px-3 py-2 text-xs font-semibold text-[#778293]">PDF not openly available</span>}</div></div></div></article>})}</div>}
+      </>}
+    </section>
+    <footer className="border-t border-[#e9e7e0] px-5 py-6 text-center text-xs text-[#778293]">Research records powered by <a className="font-semibold text-[#3157d5] hover:underline" href="https://openalex.org" target="_blank" rel="noreferrer">OpenAlex</a>. PDF access depends on each work’s open-access availability.</footer>
+  </main>;
+}
