@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { ArrowDownToLine, ArrowRight, BookOpen, Check, Clipboard, ExternalLink, FileText, LoaderCircle, Search, Sparkles } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, BookOpen, Check, Clipboard, ExternalLink, FileText, LoaderCircle, Mail, Search, Sparkles } from "lucide-react";
 
 type Work = { id: string; title: string; publication_year?: number; authorships?: { author?: { display_name?: string } }[]; primary_location?: { landing_page_url?: string | null; pdf_url?: string | null; source?: { display_name?: string } | null }; best_oa_location?: { landing_page_url?: string | null; pdf_url?: string | null } | null; doi?: string | null; cited_by_count?: number; abstract_inverted_index?: Record<string, number[]> | null };
 type Result = { results: Work[]; meta: { count: number } };
@@ -24,6 +24,8 @@ export default function Index() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState("");
+  const [feedbackEmail, setFeedbackEmail] = useState("");
   const search = async (term: string) => {
     if (!term.trim()) return;
     setInput(term); setQuery(term); setLoading(true); setError("");
@@ -35,6 +37,12 @@ export default function Index() {
     finally { setLoading(false); }
   };
   const submit = (event: FormEvent) => { event.preventDefault(); void search(input); };
+  const sendFeedback = (event: FormEvent) => {
+    event.preventDefault();
+    const subject = encodeURIComponent("news_researchpaper feedback");
+    const body = encodeURIComponent(`Suggestion:\n${feedback}\n\nVisitor email: ${feedbackEmail}`);
+    window.location.href = `mailto:news.cs22@gmail.com?subject=${subject}&body=${body}`;
+  };
   const copy = async (work: Work) => { await navigator.clipboard.writeText(citation(work)); setCopied(work.id); window.setTimeout(() => setCopied(null), 1800); };
 
   return <main className="min-h-screen bg-[#fbfaf7] text-[#202b3b]">
@@ -55,6 +63,23 @@ export default function Index() {
       {!loading&&query&&<><div className="mb-5 flex flex-col justify-between gap-1 border-b border-[#e6e4de] pb-4 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.12em] text-[#3157d5]">Search results</p><h2 className="mt-1 text-xl font-bold">“{query}”</h2></div><p className="text-sm text-[#778293]">{total.toLocaleString()} works found · sorted by relevance</p></div>
         {results.length===0?<div className="rounded-2xl border border-[#e7e6e0] bg-white p-8 text-center"><FileText className="mx-auto text-[#9ba3af]"/><p className="mt-3 font-semibold">No papers found for this search.</p><p className="mt-1 text-sm text-[#778293]">Try a broader keyword or a different phrase.</p></div>:<div className="space-y-3">{results.map((work,index)=>{const pdf=work.best_oa_location?.pdf_url??work.primary_location?.pdf_url;const landing=work.doi?`https://doi.org/${work.doi.replace("https://doi.org/","")}`:work.primary_location?.landing_page_url;const authors=work.authorships?.map(a=>a.author?.display_name).filter(Boolean)??[];const abstract=abstractText(work.abstract_inverted_index);return <article key={work.id} className="rounded-[20px] border border-[#e9e7e0] bg-white p-5 transition hover:border-[#c8d2f5] hover:shadow-[0_8px_24px_rgba(32,43,59,.05)] md:p-6"><div className="flex flex-col gap-4 sm:flex-row"><div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f1f3f8] text-sm font-bold text-[#687386] sm:flex">{String(index+1).padStart(2,"0")}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[.08em] text-[#778293]"><span>{work.publication_year??"Year unknown"}</span><span className="h-1 w-1 rounded-full bg-[#a5adba]"/><span>{work.primary_location?.source?.display_name??"Research publication"}</span>{work.cited_by_count!==undefined&&<><span className="h-1 w-1 rounded-full bg-[#a5adba]"/><span>{work.cited_by_count.toLocaleString()} citations</span></>}</div><h3 className="mt-2 font-serif text-xl font-semibold leading-snug tracking-[-.015em] text-[#202b3b] md:text-[22px]">{work.title}</h3><p className="mt-2 line-clamp-1 text-sm text-[#667184]">{authors.slice(0,4).join(", ")}{authors.length>4?" et al.":""}</p>{abstract&&<p className="mt-3 line-clamp-2 text-sm leading-6 text-[#778293]">{abstract}</p>}<div className="mt-4 flex flex-wrap gap-2"><button onClick={()=>void copy(work)} className="inline-flex items-center gap-2 rounded-xl border border-[#e4e5eb] px-3 py-2 text-xs font-bold text-[#425066] transition hover:border-[#3157d5] hover:text-[#3157d5]">{copied===work.id?<Check size={14}/>:<Clipboard size={14}/>} {copied===work.id?"Copied citation":"Copy citation"}</button>{landing&&<a href={landing} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#e4e5eb] px-3 py-2 text-xs font-bold text-[#425066] transition hover:border-[#3157d5] hover:text-[#3157d5]">Citation link <ExternalLink size={13}/></a>}{pdf?<a href={pdf} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#e9f4ef] px-3 py-2 text-xs font-bold text-[#287252] transition hover:bg-[#d9ede4]"><ArrowDownToLine size={14}/> Open PDF</a>:<span className="inline-flex items-center gap-2 rounded-xl bg-[#f3f3f0] px-3 py-2 text-xs font-semibold text-[#778293]">PDF not openly available</span>}</div></div></div></article>})}</div>}
       </>}
+    </section>
+    <section className="mx-auto max-w-7xl px-5 pb-12 md:px-10">
+      <div className="grid gap-8 rounded-[28px] border border-[#e7e6e0] bg-white p-6 md:grid-cols-[.8fr_1.2fr] md:p-9">
+        <div className="max-w-sm">
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#edf1ff] text-[#3157d5]"><Mail size={19}/></span>
+          <h2 className="mt-4 font-serif text-3xl tracking-tight">How can we improve our services?</h2>
+          <p className="mt-3 text-sm leading-6 text-[#667184]">Share an idea or tell us what would make your research journey better. Your email app will open with your message ready to send.</p>
+        </div>
+        <form onSubmit={sendFeedback} className="space-y-3">
+          <label className="block text-sm font-semibold text-[#425066]" htmlFor="feedback-message">Your suggestion</label>
+          <textarea id="feedback-message" required value={feedback} onChange={event=>setFeedback(event.target.value)} placeholder="I’d love to see…" rows={4} className="w-full resize-y rounded-2xl border border-[#e5e4de] bg-[#fbfaf7] px-4 py-3 text-sm outline-none transition placeholder:text-[#9ba3af] focus:border-[#3157d5] focus:ring-2 focus:ring-[#3157d5]/10"/>
+          <label className="block text-sm font-semibold text-[#425066]" htmlFor="feedback-email">Your email</label>
+          <input id="feedback-email" type="email" required value={feedbackEmail} onChange={event=>setFeedbackEmail(event.target.value)} placeholder="you@example.com" className="w-full rounded-2xl border border-[#e5e4de] bg-[#fbfaf7] px-4 py-3 text-sm outline-none transition placeholder:text-[#9ba3af] focus:border-[#3157d5] focus:ring-2 focus:ring-[#3157d5]/10"/>
+          <button type="submit" className="inline-flex items-center gap-2 rounded-[14px] bg-[#3157d5] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#2445b8]">Continue to email <ArrowRight size={16}/></button>
+          <p className="text-xs leading-5 text-[#778293]">Your message is not sent automatically. Your email app opens a draft addressed to news.cs22@gmail.com; review and send it there.</p>
+        </form>
+      </div>
     </section>
     <footer className="border-t border-[#e9e7e0] px-5 py-6 text-center text-xs text-[#778293]">Research records powered by <a className="font-semibold text-[#3157d5] hover:underline" href="https://openalex.org" target="_blank" rel="noreferrer">OpenAlex</a>. PDF access depends on each work’s open-access availability.</footer>
   </main>;
