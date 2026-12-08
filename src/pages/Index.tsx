@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { ArrowDownToLine, ArrowRight, BookOpen, Check, Clipboard, ExternalLink, FileText, LoaderCircle, Mail, Search, Sparkles } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, BookOpen, Check, Clipboard, ExternalLink, FileText, LoaderCircle, Mail, Moon, Search, Sparkles, Sun } from "lucide-react";
 
 type Work = { id: string; title: string; publication_year?: number; authorships?: { author?: { display_name?: string } }[]; primary_location?: { landing_page_url?: string | null; pdf_url?: string | null; source?: { display_name?: string } | null }; best_oa_location?: { landing_page_url?: string | null; pdf_url?: string | null } | null; doi?: string | null; cited_by_count?: number; abstract_inverted_index?: Record<string, number[]> | null };
 type Result = { results: Work[]; meta: { count: number } };
@@ -17,6 +17,7 @@ function citation(work: Work) {
 }
 
 export default function Index() {
+  const [theme, setTheme] = useState(() => localStorage.getItem("news-researchpaper-theme") === "midnight" ? "midnight" : "paper");
   const [query, setQuery] = useState("");
   const [input, setInput] = useState("");
   const [results, setResults] = useState<Work[]>([]);
@@ -45,11 +46,11 @@ export default function Index() {
   };
   const copy = async (work: Work) => { await navigator.clipboard.writeText(citation(work)); setCopied(work.id); window.setTimeout(() => setCopied(null), 1800); };
 
-  return <main className="min-h-screen bg-[#fbfaf7] text-[#202b3b]">
+  return <main data-theme={theme} className="min-h-screen bg-[#fbfaf7] text-[#202b3b]">
     <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 md:px-10">
       <a href="#top" className="flex items-center gap-2.5" aria-label="news_researchpaper home"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3157d5] text-white"><BookOpen size={19}/></span><span className="text-xl font-bold tracking-tight">news_researchpaper<span className="text-[#3157d5]">.</span></span></a>
       <div className="hidden items-center gap-2 rounded-full border border-[#e7e6e0] bg-white px-3.5 py-2 text-xs font-medium text-[#687386] sm:flex"><span className="h-2 w-2 rounded-full bg-[#5eaa8b]"/> Searching 250M+ scholarly works</div>
-      <a href="https://openalex.org" target="_blank" rel="noreferrer" className="text-sm font-semibold text-[#526074] hover:text-[#3157d5]">About <ArrowRight className="ml-1 inline" size={14}/></a>
+      <div className="flex items-center gap-2"><label htmlFor="theme-picker" className="sr-only">Choose appearance</label><span className="hidden text-sm text-[#778293] sm:inline">{theme === "paper" ? <Sun size={16}/> : <Moon size={16}/>}</span><select id="theme-picker" value={theme} onChange={event=>{const next=event.target.value;setTheme(next);localStorage.setItem("news-researchpaper-theme",next)}} className="max-w-[110px] rounded-xl border border-[#e7e6e0] bg-white px-2.5 py-2 text-xs font-semibold text-[#425066] outline-none focus:border-[#3157d5] sm:max-w-none"><option value="paper">Paper theme</option><option value="midnight">Midnight</option></select><a href="https://openalex.org" target="_blank" rel="noreferrer" className="hidden text-sm font-semibold text-[#526074] hover:text-[#3157d5] sm:block">About <ArrowRight className="ml-1 inline" size={14}/></a></div>
     </header>
     <section id="top" className="mx-auto max-w-7xl px-5 pb-10 pt-12 md:px-10 md:pb-14 md:pt-20">
       <div className="max-w-3xl"><div className="mb-5 inline-flex items-center gap-2 rounded-full bg-[#edf1ff] px-3.5 py-2 text-xs font-bold uppercase tracking-[.12em] text-[#3157d5]"><Sparkles size={14}/> Research, within reach</div><h1 className="font-serif text-5xl font-medium leading-[1.06] tracking-[-.045em] text-[#202b3b] md:text-7xl">Find the research.<br/><span className="text-[#3157d5]">Follow the evidence.</span></h1><p className="mt-5 max-w-xl text-base leading-7 text-[#667184] md:text-lg">Search millions of published papers. Get the citation, follow the source, and find open-access PDFs—all in one place.</p></div>
